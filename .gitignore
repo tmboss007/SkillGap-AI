@@ -1,0 +1,24 @@
+# Environment variables (never commit real secrets)
+.env
+.env.local
+.env.*.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Frontend / Node
+node_modules/
+frontend/dist/
+.vite/
+*.tsbuildinfo
+
+# Logs and OS
+*.log
+.DS_Store
+Thumbs.db
