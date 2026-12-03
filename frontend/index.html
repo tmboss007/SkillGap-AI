@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Understand your skill gaps against a target job and get a personalized learning roadmap." />
+  <title>SkillGap AI — Career Gap Analysis</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0a0a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-size='28' font-weight='700' fill='%23c8ff00'%3ESG%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="nav"><div class="nav-logo"><span class="logo-mark">◈</span> SkillGap<span class="logo-accent">AI</span></div><div class="nav-pill">Grok-powered · No signup · No resume storage</div></nav>
+  <section class="hero">
+    <div class="hero-badge">Career Gap Intelligence</div>
+    <h1 class="hero-title">Know what stands<br/><em>between you and your next role.</em></h1>
+    <p class="hero-sub">Upload your resume, choose your target job, and get an evidence-based skill gap analysis with a learning plan.</p>
+  </section>
+  <main class="workspace">
+    <div class="col-input">
+      <div class="card">
+        <div class="card-label">01 — Your Resume</div>
+        <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="Upload PDF resume">
+          <input type="file" id="resumeFile" accept="application/pdf,.pdf" hidden />
+          <div class="upload-idle" id="uploadIdle"><div class="upload-arrow">↑</div><div class="upload-text">Drop your PDF resume here</div><div class="upload-hint">or click to browse · PDF up to 10 MB</div></div>
+          <div class="upload-done" id="uploadDone" style="display:none"><span class="done-icon">✓</span><span class="done-name" id="doneName">resume.pdf</span><button class="done-clear" id="doneClear" type="button" aria-label="Remove resume">✕</button></div>
+        </div>
+        <div class="upload-note">Text is extracted in your browser and sent to the analysis API for this request.</div>
+        <label class="field-label" for="profileText">Or paste your resume/profile text</label>
+        <textarea id="profileText" class="text-field" rows="5" placeholder="Paste your resume text here if you don't have a PDF…"></textarea>
+        <div class="field-hint">If both are provided, the extracted PDF text is used.</div>
+      </div>
+      <div class="card">
+        <div class="card-label">02 — Target Job</div>
+        <label class="field-label" for="roleInput">Job title or domain <span class="required">*</span></label>
+        <input type="text" id="roleInput" class="role-field" placeholder="e.g. Machine Learning Engineer" autocomplete="off" />
+        <div class="quick-roles"><span class="qr-label">Quick pick →</span><span class="qr-chip" data-role="Software Engineer">SWE</span><span class="qr-chip" data-role="Data Scientist">DS</span><span class="qr-chip" data-role="VLSI Engineer">VLSI</span><span class="qr-chip" data-role="Machine Learning Engineer">MLE</span><span class="qr-chip" data-role="DevOps Engineer">DevOps</span><span class="qr-chip" data-role="Frontend Developer">Frontend</span><span class="qr-chip" data-role="Backend Developer">Backend</span><span class="qr-chip" data-role="Data Analyst">DA</span></div>
+        <label class="field-label" for="jobDescription">Job description <span class="optional">optional, recommended</span></label>
+        <textarea id="jobDescription" class="text-field" rows="6" placeholder="Paste the job posting here. We'll use its requirements as the main comparison source."></textarea>
+      </div>
+      <button class="btn-run" id="analyzeBtn" type="button">Analyze My Skill Gaps <span>→</span></button>
+      <div class="error-box" id="errorBox" role="alert" hidden></div>
+    </div>
+    <div class="col-results" id="colResults">
+      <div class="state-idle" id="stateIdle"><div class="idle-glyph">◈</div><p class="idle-title">Your analysis will appear here</p><p class="idle-sub">Add your resume and target role to get started.</p><div class="idle-tags"><span>Skill matches</span><span>Evidence & gaps</span><span>Learning resources</span></div></div>
+      <div class="state-loading" id="stateLoading" style="display:none"><div class="spinner"></div><p class="loading-msg" id="loadingMsg">Extracting resume text…</p><p class="loading-sub">This may take a little while while the AI reviews your profile.</p></div>
+      <div class="state-results" id="stateResults" style="display:none">
+        <div class="results-topbar"><span class="results-for" id="resultsFor">Analysis</span><button class="btn-back" id="btnBack" type="button">← New Analysis</button></div>
+        <div class="card score-card"><div class="card-label">Requirement Coverage Estimate</div><div class="score-big" id="scoreBig">—</div><div class="score-bar-wrap"><div class="score-bar" id="scoreBar"></div></div><div class="score-grade" id="scoreGrade">Coverage estimate</div><div class="score-comparison" id="scoreComparison" style="display:none"></div><p class="disclaimer">This is an estimate of requirement coverage based on the information provided, not a hiring prediction.</p><div class="cta-row"><button class="btn-verify-cta" id="jumpToQuizBtn" type="button">Cross-Verify Matching Skills with a Test →</button><button class="btn-verify-cta btn-tailor-cta" id="jumpToTailorBtn" type="button">Generate Tailored Resume →</button></div></div>
+        <div class="card summary-card"><div class="summary-item" id="summaryText">Analysis summary</div></div>
+        <div class="card skills-card" id="candidateSkillsCard" style="display:none"><div class="skills-head"><span class="sh-dot lime"></span><span class="sh-title">Candidate skills identified from resume</span><span class="sh-count" id="cntCandidateSkills">0</span></div><div class="tags-box" id="tagsCandidateSkills"></div></div>
+        <div class="skills-grid">
+          <div class="card skills-card"><div class="skills-head"><span class="sh-dot green"></span><span class="sh-title">Matched</span><span class="sh-count" id="cntMatched">0</span></div><div class="tags-box" id="tagsMatched"></div></div>
+          <div class="card skills-card"><div class="skills-head"><span class="sh-dot amber"></span><span class="sh-title">Partially matched</span><span class="sh-count" id="cntPartial">0</span></div><div class="tags-box" id="tagsPartial"></div></div>
+          <div class="card skills-card"><div class="skills-head"><span class="sh-dot red"></span><span class="sh-title">Not demonstrated</span><span class="sh-count" id="cntMissing">0</span></div><div class="tags-box" id="tagsMissing"></div></div>
+          <div class="card skills-card"><div class="skills-head"><span class="sh-dot blue"></span><span class="sh-title">Unverified</span><span class="sh-count" id="cntUnverified">0</span></div><div class="tags-box" id="tagsUnverified"></div></div>
+        </div>
+        <div class="card roadmap-card"><div class="skills-head"><span class="sh-title">Skill-by-skill analysis</span></div><div id="detailsList" class="detail-list"></div></div>
+        <div class="card roadmap-card" id="assessmentSection">
+          <div class="assessment-header">
+            <div>
+              <div class="skills-head"><span class="sh-dot lime"></span><span class="sh-title">Skill Cross-Verification Assessment</span></div>
+              <p class="assessment-sub">Take a targeted test generated from your resume and target job skills to verify claimed proficiency and recalculate your coverage score.</p>
+            </div>
+            <button class="btn-quiz-start" id="startQuizBtn" type="button">Generate Verification Test →</button>
+          </div>
+          <div class="error-box" id="quizErrorBox" role="alert" hidden></div>
+          <div class="quiz-loading" id="quizLoading" style="display:none"><div class="spinner"></div><p class="loading-msg" id="quizLoadingMsg">Generating skill verification test…</p></div>
+          <div id="quizContainer" style="display:none"></div>
+          <div id="quizResults" style="display:none"></div>
+        </div>
+        <div class="card roadmap-card" id="tailoredResumeSection">
+          <div class="assessment-header">
+            <div>
+              <div class="skills-head"><span class="sh-dot lime"></span><span class="sh-title">ATS-Tailored Resume Builder</span></div>
+              <p class="assessment-sub">Creates a role-targeted resume from your real experience and verified skills to align with job keywords—without inventing fake experience or missing skills.</p>
+            </div>
+            <button class="btn-quiz-start" id="tailorResumeBtn" type="button">Generate Tailored Resume →</button>
+          </div>
+          <div class="error-box" id="tailorErrorBox" role="alert" hidden></div>
+          <div class="quiz-loading" id="tailorLoading" style="display:none"><div class="spinner"></div><p class="loading-msg" id="tailorLoadingMsg">Tailoring resume to target job description…</p></div>
+          <div id="tailorOutput" style="display:none"></div>
+        </div>
+        <div class="card roadmap-card"><div class="skills-head"><span class="sh-title">Personalized learning roadmap</span></div><div id="roadmapList" class="roadmap-list"></div></div>
+        <div class="card roadmap-card"><div class="skills-head"><span class="sh-title">Practical project recommendation</span></div><div id="projectRecommendation" class="project-box"></div></div>
+      </div>
+    </div>
+  </main>
+  <footer class="footer"><span>SkillGap AI — built for job seekers & students</span><span>Grok AI analysis · No signup · No persistent resume storage</span></footer>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
