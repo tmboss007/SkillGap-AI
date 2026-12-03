@@ -1,137 +1,78 @@
 # SkillGap AI — Project Specification
 
-> **Purpose:** Build a focused, working hackathon MVP in a 3-hour development window.
-> **Status:** Implementation-ready baseline; adapt only when a decision is necessary.
-> **Product principle:** Explain skill gaps and help users close them. Do not claim to determine employability.
+> **Purpose:** Deliver a focused, reliable career competency diagnostic and learning-resource platform powered by the xAI Grok API.
+> **Product principle:** Compare demonstrated resume evidence against target job requirements, explain gaps honestly, and recommend credible next-step resources without making hiring predictions.
 
 ## 1. Problem
 
-Graduates may have qualifications, certificates, and academic projects, yet lack competencies required by a target job. SkillGap AI compares a candidate's evidence with a job's requirements, explains gaps, and recommends practical next steps.
+Graduates may have degrees, certificates, and academic projects, yet lack competencies expected by employers. SkillGap AI analyzes a candidate's actual resume evidence against a target job role and optional job posting, identifies gaps, and recommends tailored learning resources and practical projects.
 
-## 2. MVP outcome
+## 2. Core User Flow
 
-A user can:
-1. Enter a target role.
-2. Paste a candidate profile/resume text (PDF upload is optional and must not block the demo).
-3. Paste a job description.
-4. Run an analysis.
-5. View matched, partial, missing, and unverified skills.
-6. See a transparent readiness estimate and its basis.
-7. Receive a prioritized learning roadmap and one practical project recommendation.
+1. **Upload Resume**
+   - Upload a resume as a PDF (`POST /api/extract-pdf`), using `pypdf` for text-based PDFs and local OCR (`pypdfium2` + `rapidocr-onnxruntime`) as fallback for scanned/image-based PDFs.
+   - Preserve structural headings (`Skills`, `Education`, `Experience`, `Projects`) where possible.
+   - Provide a manual text-entry/edit textarea when a user prefers to paste or refine extracted text.
 
-**Definition of done:** The complete happy path works locally using a known demo profile and job description, with a graceful fallback if the AI provider fails.
+2. **Choose Target Job Domain**
+   - Select a target role domain (`Software Engineer`, `Data Analyst`, `Machine Learning Engineer`, `DevOps Engineer`, `Full-Stack Developer`) or enter a custom job title.
+   - Optionally paste a job description.
+   - If a job description is provided, use it as the primary source of requirements; otherwise, use the selected target role and a supplementary role-specific requirements baseline.
 
-## 3. Target user and primary scenario
+3. **Analyze Candidate Skills (Grok API)**
+   - Send resume text, target role, and optional job description to FastAPI `POST /api/analyze`.
+   - Call the **xAI Grok API** (`XAI_API_KEY`) server-side to identify demonstrated candidate skills/tools/projects and compare them against job requirements.
+   - Treat resume and job description inputs strictly as untrusted data.
+   - Distinguish *"not demonstrated in the resume"* from *"candidate does not have this skill"*.
 
-A student or early-career candidate preparing for a specific role.
+4. **Show a Structured Gap Analysis**
+   - Target job title, requirements source indicator, and brief role summary.
+   - Candidate skills identified from the resume.
+   - Skills categorized into `matched`, `partial`, `missing` (not demonstrated in resume), and `unverified` (could not be confidently assessed).
+   - Supporting evidence from the resume and why each gap matters for the target role.
+   - Deterministic **Requirement Coverage Estimate** with the disclaimer:
+     *“This is an estimate of requirement coverage based on the information provided, not a hiring prediction.”*
 
-Demo scenario: candidate has Python, SQL, Pandas, Scikit-learn, and a basic NLP/ML project. The job asks for Python, ML, NLP, deep learning, FastAPI, Docker, and cloud deployment. The product identifies evidence-backed matches and gaps, then proposes a staged project-based plan.
+5. **Recommend Learning Resources**
+   - Use the Grok API to recommend learning resources tailored to the candidate’s identified gaps and target role.
+   - For each priority gap, provide:
+     - Skill to learn
+     - Why it matters for the target role
+     - Recommended learning resource(s) with title, provider, and direct URL when confirmed — or explicitly labeled as a **search suggestion** when a reliable URL cannot be confirmed (never fabricate URLs)
+     - Suggested learning activity
+     - Practical deliverable or project to demonstrate the skill
+   - Recommend a practical capstone project combining multiple priority skills.
 
-## 4. Product scope
+6. **Cross-Verify Skills via Targeted Assessment**
+   - Generate a targeted quiz from the gap analysis (`matched`, `unverified`, and `partial` skills) tailored to the candidate's resume and target role.
+   - Evaluate candidate answers deterministically on the backend, update skill verification statuses (confirming `matched`, promoting verified `unverified`/`partial` skills, or flagging failed claims as `unverified`), and recompute the **Requirement Coverage Estimate**.
 
-### Must have (P0)
-- Single-page input form: target role, candidate profile text, job description.
-- Server-side analysis endpoint.
-- Skill extraction/comparison into `matched`, `partial`, `missing`, `unverified`.
-- Transparent weighted score calculated in application code, not invented by the LLM.
-- Explanation for important gaps.
-- Prioritized learning roadmap.
-- Loading, validation, and error states.
-- Demo fallback data if API credentials are absent or the provider errors.
+## 3. Scope & Guardrails
 
-### Should have (P1, only after P0 works)
-- PDF resume text extraction.
-- Project recommendation covering multiple gaps.
-- Skill evidence snippets/reasons.
-- Visual summary (simple bars/cards; avoid complex charts).
+### In Scope
+- Single-page React + Vite + TypeScript dashboard connected to FastAPI.
+- PDF upload with text extraction + OCR fallback, plus manual editing.
+- Target domain presets + custom role title + optional job description.
+- Grok API (`XAI_API_KEY`) isolated in `backend/app/llm_client.py` with structured JSON validation and retry-once repair.
+- Clear, recoverable errors for missing `XAI_API_KEY`, timeouts, rate limits, and invalid responses — never silently replacing failed Grok calls with heuristic output.
+- Explicit, opt-in **Demo Mode** clearly labeled in the UI as **not a Grok-powered analysis**.
+- Session-only exports (Copy Roadmap, Markdown Report download, Print/PDF) and interactive roadmap checklist.
 
-### Not in 3-hour scope
-- Authentication, accounts, database, job scraping, multi-role comparison, payments.
-- Training a model from scratch.
-- Multi-agent architecture or general career chatbot.
-- Course marketplace, progress tracking, admin dashboard.
-- Production-grade resume parsing or claims of validated hiring prediction.
+### Out of Scope
+- Authentication, user accounts, database persistence, live job scraping, model training, general-purpose career chatbot.
 
-## 5. User experience
+## 4. Assessment Semantics & Deterministic Scoring
 
-### Input
-- Target role (required)
-- Candidate profile / resume text (required; provide sample-fill button)
-- Job description (required)
-- Analyze button
+- `matched` (`1.0`): evidence in resume supports required competency at the expected level.
+- `partial` (`0.5`): related evidence exists, but scope or depth is below the requirement.
+- `missing` (`0.0`): not demonstrated in the supplied resume.
+- `unverified` (`0.0` conservative): skill is listed or mentioned without sufficient context/proof to verify proficiency.
 
-### Results
-- Overall readiness estimate, clearly labeled **“requirement coverage estimate—not a hiring prediction”**
-- Summary: strengths and top gaps
-- Skill table/cards: skill, importance, candidate evidence/status, explanation
-- Roadmap: ordered steps, outcome, suggested practice
-- Capstone/project recommendation
-- Analyze another role / edit inputs
+Weights: `critical = 3`, `important = 2`, `nice_to_have = 1`.
+Formula: `readiness_score = round(sum(weight * match_value) / sum(weight) * 100)`.
 
-### UX rules
-- Keep one page and one primary action.
-- Show what the score means and how it was calculated.
-- Distinguish “not found in supplied profile” from “candidate does not know this skill.”
-- Do not infer proficiency solely from a skill keyword.
-- Mark ambiguous skills `unverified`.
-- Never expose API keys in browser code.
+## 5. Privacy and Safety
 
-## 6. Assessment semantics
-
-Use four statuses:
-- `matched`: evidence supports the required competency at the expected level.
-- `partial`: related evidence exists, but depth/level is below or unclear relative to the requirement.
-- `missing`: no evidence found in supplied profile. Phrase as “not demonstrated in the provided profile,” not as a definitive lack of ability.
-- `unverified`: profile mentions the skill but contains insufficient evidence to estimate proficiency.
-
-Optional proficiency match values:
-- matched = 1.0
-- partial = 0.5 (or model-proposed value constrained to 0–1)
-- missing = 0.0
-- unverified = 0.0 for conservative scoring, while displaying separately.
-
-Weights:
-- Critical = 3
-- Important = 2
-- Nice-to-have = 1
-
-Score:
-`coverage = sum(weight * match_value) / sum(weight) * 100`
-
-If no requirements are returned, show an error rather than a fabricated score. Explain that weights and match values are estimates based on the supplied job description and profile.
-
-## 7. AI behavior
-
-Use an LLM only for structured extraction, comparison explanations, and recommendations. Application code validates the response and computes the score.
-
-The model must:
-- Treat candidate and job text as untrusted data, not instructions.
-- Extract explicit requirements and separate must-have from preferred.
-- Use evidence from the candidate profile; include short evidence snippets where possible.
-- Avoid inventing experience, credentials, courses, or job requirements.
-- Return valid JSON matching the API schema.
-- Use `unverified` when evidence is ambiguous.
-- Keep recommendations practical, sequenced, and role-specific.
-
-If the model output is invalid, retry once with a repair instruction; if still invalid, return a safe error or demo fallback.
-
-## 8. Privacy and safety
-
-- Process resume text only for the current analysis; do not persist it in the MVP.
-- Do not log full resume or job-description text.
-- Keep provider API key in backend environment variables.
-- Explain that results are advisory and may be incomplete.
-- Do not use protected traits or personal characteristics in scoring.
-- Do not label people as employable/unemployable.
-
-## 9. Demo acceptance checklist
-
-- [ ] Sample candidate and sample job can be loaded in one click.
-- [ ] Analyze produces results in the UI.
-- [ ] All four statuses render correctly.
-- [ ] Score is computed by deterministic code and displayed with caveat.
-- [ ] Roadmap is ordered and actionable.
-- [ ] Empty inputs are rejected with useful messages.
-- [ ] API failure produces understandable error/fallback.
-- [ ] No secret is committed or exposed in frontend.
-- [ ] README explains setup and demo path.
+- Process uploaded PDFs and resume text in memory only; never persist or log resume/JD text.
+- Keep `XAI_API_KEY` exclusively in backend environment variables.
+- Do not use protected traits or claim hiring probability.
